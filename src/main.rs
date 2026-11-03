@@ -4,6 +4,7 @@ use std::num::ParseIntError;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use adw::glib;
 use adw::gtk;
 use adw::prelude::*;
 use adw::{
@@ -66,7 +67,7 @@ impl Form {
     }
 
     fn add_to(&self, page: &PreferencesPage) {
-        let group = PreferencesGroup::builder().title("Metadata").build();
+        let group = PreferencesGroup::builder().build();
         group.add(&self.title);
         group.add(&self.artist);
         group.add(&self.album);
@@ -152,8 +153,8 @@ fn main() {
         let window = ApplicationWindow::builder()
             .application(app)
             .title("mtag-adw")
-            .default_width(520)
-            .default_height(640)
+            .default_width(460)
+            .default_height(720)
             .build();
 
         let page = PreferencesPage::new();
@@ -166,7 +167,7 @@ fn main() {
             .and_then(|name| name.to_str())
             .expect("path has no file name");
         let header = HeaderBar::new();
-        header.set_title_widget(Some(&WindowTitle::new(filename, "Edit metadata")));
+        header.set_title_widget(Some(&WindowTitle::new("Edit metadata", filename)));
 
         let save = gtk::Button::with_label("Save");
         save.add_css_class("suggested-action");
@@ -179,6 +180,26 @@ fn main() {
         toolbar.add_bottom_bar(&action_bar);
         toolbar.set_content(Some(&page));
         window.set_content(Some(&toolbar));
+
+        // Enter saves (when there is something to save), Escape closes.
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let win = window.clone();
+        let key_save = save.clone();
+        keys.connect_key_pressed(move |_, key, _, _| match key {
+            gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter => {
+                if key_save.is_sensitive() {
+                    key_save.emit_clicked();
+                }
+                glib::Propagation::Stop
+            }
+            gtk::gdk::Key::Escape => {
+                win.close();
+                glib::Propagation::Stop
+            }
+            _ => glib::Propagation::Proceed,
+        });
+        window.add_controller(keys);
 
         for row in form.rows() {
             let form = Rc::clone(&form);
