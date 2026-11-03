@@ -1,6 +1,8 @@
 mod model;
 
+use std::num::ParseIntError;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use adw::gtk;
 use adw::prelude::*;
@@ -37,10 +39,14 @@ fn number_row(label: &str, value: Option<u32>) -> EntryRow {
         .build()
 }
 
-fn number_of(row: &EntryRow) -> Option<u32> {
+fn parse_number(row: &EntryRow) -> Result<Option<u32>, ParseIntError> {
     let text = row.text();
     let text = text.trim();
-    (!text.is_empty()).then(|| text.parse().expect("invalid number"))
+    if text.is_empty() {
+        Ok(None)
+    } else {
+        text.parse().map(Some)
+    }
 }
 
 impl Form {
@@ -74,6 +80,42 @@ impl Form {
         page.add(&group);
     }
 
+    fn rows(&self) -> [&EntryRow; 10] {
+        [
+            &self.title,
+            &self.artist,
+            &self.album,
+            &self.genre,
+            &self.year,
+            &self.track,
+            &self.track_total,
+            &self.disc,
+            &self.disc_total,
+            &self.comment,
+        ]
+    }
+
+    /// Raw text of every field, used to detect changes.
+    fn values(&self) -> Vec<String> {
+        self.rows()
+            .iter()
+            .map(|row| row.text().to_string())
+            .collect()
+    }
+
+    /// Whether every numeric field is empty or parsable.
+    fn valid(&self) -> bool {
+        [
+            &self.year,
+            &self.track,
+            &self.track_total,
+            &self.disc,
+            &self.disc_total,
+        ]
+        .iter()
+        .all(|row| parse_number(row).is_ok())
+    }
+
     /// Collect the fields back into the model (step 2 -> 3).
     fn model(&self) -> Metadata {
         Metadata {
@@ -81,11 +123,11 @@ impl Form {
             artist: self.artist.text().to_string(),
             album: self.album.text().to_string(),
             genre: self.genre.text().to_string(),
-            year: number_of(&self.year),
-            track: number_of(&self.track),
-            track_total: number_of(&self.track_total),
-            disc: number_of(&self.disc),
-            disc_total: number_of(&self.disc_total),
+            year: parse_number(&self.year).expect("invalid number"),
+            track: parse_number(&self.track).expect("invalid number"),
+            track_total: parse_number(&self.track_total).expect("invalid number"),
+            disc: parse_number(&self.disc).expect("invalid number"),
+            disc_total: parse_number(&self.disc_total).expect("invalid number"),
             comment: self.comment.text().to_string(),
         }
     }
@@ -115,12 +157,9 @@ fn main() {
             .build();
 
         let page = PreferencesPage::new();
-        let form = Form::new(&model);
+        let form = Rc::new(Form::new(&model));
         form.add_to(&page);
-
-        let cancel = gtk::Button::with_label("Cancel");
-        let save = gtk::Button::with_label("Save");
-        save.add_css_class("suggested-action");
+        let initial = Rc::new(form.values());
 
         let filename = path
             .file_name()
@@ -128,16 +167,27 @@ fn main() {
             .expect("path has no file name");
         let header = HeaderBar::new();
         header.set_title_widget(Some(&WindowTitle::new(filename, "Edit metadata")));
-        header.pack_start(&cancel);
-        header.pack_end(&save);
+
+        let save = gtk::Button::with_label("Save");
+        save.add_css_class("suggested-action");
+        save.set_sensitive(false);
+        let action_bar = gtk::ActionBar::new();
+        action_bar.pack_end(&save);
 
         let toolbar = ToolbarView::new();
         toolbar.add_top_bar(&header);
+        toolbar.add_bottom_bar(&action_bar);
         toolbar.set_content(Some(&page));
         window.set_content(Some(&toolbar));
 
-        let win = window.clone();
-        cancel.connect_clicked(move |_| win.close());
+        for row in form.rows() {
+            let form = Rc::clone(&form);
+            let initial = Rc::clone(&initial);
+            let save = save.clone();
+            row.connect_changed(move |_| {
+                save.set_sensitive(form.valid() && form.values() != *initial);
+            });
+        }
 
         let win = window.clone();
         let save_path = path.clone();

@@ -22,6 +22,10 @@
                 # targets = [ "wasm32-unknown-unknown" ];
               }
             ))
+            (pkgs.python3.withPackages (ps: []))
+            pkgs.at-spi2-core
+            pkgs.imagemagick
+            pkgs.gnome-screenshot
             pkgs.gtk4
             pkgs.graphene
             pkgs.libadwaita
