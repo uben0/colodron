@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end UI test for mtag-adw, driven through AT-SPI.
+"""End-to-end UI test for colodron, driven through AT-SPI.
 
 Drives the real GTK window on a *copy* of an audio file:
 
@@ -16,7 +16,7 @@ call `libatspi` directly via ctypes, which sidesteps GObject Introspection.
 
 Usage:
     scripts/a11y_test.py path/to/audio.mp3
-    scripts/a11y_test.py --binary target/debug/mtag-adw path/to/audio.ogg
+    scripts/a11y_test.py --binary target/debug/colodron path/to/audio.ogg
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def _pkg_config_libdir(package: str) -> Path | None:
 
 def find_glib_lib() -> Path:
     """Return the directory holding libglib-2.0.so.0."""
-    hint = os.environ.get("MTAG_GLIB_LIB")
+    hint = os.environ.get("COLODRON_GLIB_LIB")
     if hint:
         return Path(hint).parent
 
@@ -81,14 +81,14 @@ def find_glib_lib() -> Path:
         if Path(system, "libglib-2.0.so.0").exists():
             return Path(system)
 
-    raise SystemExit("could not find libglib-2.0.so.0; set MTAG_GLIB_LIB to its full path")
+    raise SystemExit("could not find libglib-2.0.so.0; set COLODRON_GLIB_LIB to its full path")
 
 
 def find_atspi_lib() -> str:
     atspi_libdir = _pkg_config_libdir("atspi-2")
     hint = _first_existing(
         [
-            os.environ.get("MTAG_ATSPI_LIB"),
+            os.environ.get("COLODRON_ATSPI_LIB"),
             str(atspi_libdir / "libatspi.so.0") if atspi_libdir else None,
             "/run/current-system/sw/lib/libatspi.so.0",
             "/usr/lib/x86_64-linux-gnu/libatspi.so.0",
@@ -97,7 +97,7 @@ def find_atspi_lib() -> str:
     )
     if hint:
         return hint
-    raise SystemExit("could not find libatspi.so.0; set MTAG_ATSPI_LIB to its full path")
+    raise SystemExit("could not find libatspi.so.0; set COLODRON_ATSPI_LIB to its full path")
 
 
 # --- AT-SPI bindings ---------------------------------------------------------
@@ -251,18 +251,18 @@ def wait_for(description: str, predicate, timeout: float = 10.0, interval: float
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("audio", type=Path, help="audio file to open (a copy is used, the original is untouched)")
-    parser.add_argument("--binary", type=Path, help="path to mtag-adw (default: target/debug/mtag-adw)")
+    parser.add_argument("--binary", type=Path, help="path to colodron (default: target/debug/colodron)")
     parser.add_argument("--keep", action="store_true", help="keep the edited copy after the test")
     args = parser.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
-    binary = (args.binary or Path(os.environ.get("MTAG_ADW", repo / "target/debug/mtag-adw"))).resolve()
+    binary = (args.binary or Path(os.environ.get("COLODRON_ADW", repo / "target/debug/colodron"))).resolve()
     if not binary.exists():
         raise SystemExit(f"{binary} does not exist; run `cargo build` first")
     if not args.audio.exists():
         raise SystemExit(f"{args.audio} does not exist")
 
-    workdir = Path(tempfile.mkdtemp(prefix="mtag-adw-a11y-"))
+    workdir = Path(tempfile.mkdtemp(prefix="colodron-a11y-"))
     target = workdir / args.audio.name
     shutil.copy2(args.audio, target)
 

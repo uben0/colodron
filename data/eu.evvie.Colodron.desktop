@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Colodron
+Comment=Edit audio file metadata
+Exec=colodron %U
+Icon=eu.evvie.Colodron
+Terminal=false
+Categories=AudioVideo;Audio;GTK;GNOME;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-opus+ogg;audio/mp4;audio/x-m4a;audio/x-wav;audio/x-aiff;audio/x-ape;audio/x-wavpack;
+StartupNotify=true
+StartupWMClass=eu.evvie.Colodron
